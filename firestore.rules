@@ -70,7 +70,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt;
     }
 
-    // User settings (monthly budget limit, profile preferences).
+    // User settings (monthly budget limit, payday date, quick chips, profile preferences).
     match /users/{userId}/settings/{settingId} {
       allow read, delete: if isOwner(userId);
       allow create, update: if isOwner(userId)
@@ -78,9 +78,11 @@ service cloud.firestore {
           (
             settingId == 'budget'
             && request.resource.data.keys().hasAll(['monthlyLimit', 'updatedAt'])
-            && request.resource.data.keys().hasOnly(['monthlyLimit', 'updatedAt'])
+            && request.resource.data.keys().hasOnly(['monthlyLimit', 'paydayDate', 'quickChips', 'updatedAt'])
             && request.resource.data.monthlyLimit is int
             && request.resource.data.monthlyLimit >= 0
+            && (!('paydayDate' in request.resource.data) || request.resource.data.paydayDate == null || (request.resource.data.paydayDate is int && request.resource.data.paydayDate >= 1 && request.resource.data.paydayDate <= 31))
+            && (!('quickChips' in request.resource.data) || (request.resource.data.quickChips is list && request.resource.data.quickChips.size() <= 12))
             && request.resource.data.updatedAt is timestamp
           )
           || (

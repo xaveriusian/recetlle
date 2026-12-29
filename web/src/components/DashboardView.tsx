@@ -15,12 +15,11 @@ import {
 } from 'lucide-react';
 import {
   type Transaction,
-  type TransactionSource,
   type TransactionType,
   type TransactionWithId,
 } from '@recettle/shared';
 import { db } from '../lib/firebase';
-import { formatIdr, formatWibDateTime, getWibDateKey } from '../lib/format';
+import { formatIdr, formatSourceTag, formatWibDateTime, getDaysUntilPayday, getWibDateKey } from '../lib/format';
 import { IdrInput } from './IdrInput';
 import { RecettleLogo } from './RecettleLogo';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
@@ -33,12 +32,6 @@ interface DashboardViewProps {
 }
 
 const INCOME_TYPES = new Set<TransactionType>(['income', 'refund']);
-
-const SOURCE_LABELS: Record<TransactionSource, string> = {
-  gmail: 'BCA',
-  ocr: 'OCR',
-  manual: 'Manual',
-};
 
 function formatMonthLabel(monthKey: string): string {
   const [year, month] = monthKey.split('-').map(Number);
@@ -77,6 +70,7 @@ export function DashboardView({
     useState<TransactionWithId<Timestamp> | null>(null);
 
   const [monthlyLimit, setMonthlyLimit] = useState<number | null>(null);
+  const [paydayDate, setPaydayDate] = useState<number | null>(null);
   const [editingBudget, setEditingBudget] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
   const [budgetSaving, setBudgetSaving] = useState(false);
@@ -127,10 +121,16 @@ export function DashboardView({
       budgetRef,
       (snap) => {
         if (snap.exists()) {
-          const val = snap.data().monthlyLimit;
+          const data = snap.data();
+          const val = data.monthlyLimit;
           setMonthlyLimit(typeof val === 'number' && val > 0 ? val : null);
+          const pd = data.paydayDate;
+          setPaydayDate(
+            typeof pd === 'number' && pd >= 1 && pd <= 31 ? Math.round(pd) : null,
+          );
         } else {
           setMonthlyLimit(null);
+          setPaydayDate(null);
         }
       },
       () => {
@@ -255,10 +255,14 @@ export function DashboardView({
     if (!trimmed) {
       setBudgetSaving(true);
       try {
-        await setDoc(doc(db, 'users', userId, 'settings', 'budget'), {
-          monthlyLimit: 0,
-          updatedAt: Timestamp.now(),
-        });
+        await setDoc(
+          doc(db, 'users', userId, 'settings', 'budget'),
+          {
+            monthlyLimit: 0,
+            updatedAt: Timestamp.now(),
+          },
+          { merge: true },
+        );
         setEditingBudget(false);
       } catch (err) {
         setBudgetError(err instanceof Error ? err.message : 'Failed to clear budget.');
@@ -275,10 +279,14 @@ export function DashboardView({
 
     setBudgetSaving(true);
     try {
-      await setDoc(doc(db, 'users', userId, 'settings', 'budget'), {
-        monthlyLimit: Number(trimmed),
-        updatedAt: Timestamp.now(),
-      });
+      await setDoc(
+        doc(db, 'users', userId, 'settings', 'budget'),
+        {
+          monthlyLimit: Number(trimmed),
+          updatedAt: Timestamp.now(),
+        },
+        { merge: true },
+      );
       setEditingBudget(false);
     } catch (err) {
       setBudgetError(err instanceof Error ? err.message : 'Failed to save budget.');
@@ -290,6 +298,16 @@ export function DashboardView({
   const budgetPct =
     monthlyLimit && monthlyLimit > 0
       ? Math.round((analytics.monthOutcome / monthlyLimit) * 100)
+      : null;
+
+  const paydaySummary =
+    monthlyLimit && monthlyLimit > 0 && paydayDate && selectedMonth === currentWibMonth
+      ? (() => {
+          const daysLeft = getDaysUntilPayday(new Date(), paydayDate);
+          const remaining = monthlyLimit - analytics.monthOutcome;
+          const perDay = remaining > 0 ? Math.floor(remaining / daysLeft) : 0;
+          return { daysLeft, perDay, remaining };
+        })()
       : null;
 
   const periodLabel =
@@ -377,6 +395,32 @@ export function DashboardView({
             </div>
           </div>
         </div>
+
+        {paydaySummary && (
+          <div
+            className="tabular"
+            style={{
+              marginTop: '14px',
+              paddingTop: '12px',
+              borderTop: '1px solid var(--border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap',
+              fontSize: '0.82rem',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            <span>
+              {paydaySummary.daysLeft}{' '}
+              {paydaySummary.daysLeft === 1 ? 'day' : 'days'} to payday
+            </span>
+            <span style={{ color: 'var(--ink)', fontWeight: 500 }}>
+              {formatIdr(paydaySummary.perDay)}/day safe-to-spend
+            </span>
+          </div>
+        )}
       </section>
 
       {/* Monthly Budget Bar */}
@@ -628,7 +672,7 @@ export function DashboardView({
                           color: 'var(--ink-secondary)',
                         }}
                       >
-                        <span className="tag">{SOURCE_LABELS[tx.source]}</span>
+                        <span className="tag">{formatSourceTag(tx.source, tx.sourceAccount)}</span>
                         <span>{tx.category}</span>
                         <span className="tabular">
                           {formatWibDateTime(tx.occurredAt.toDate())} WIB

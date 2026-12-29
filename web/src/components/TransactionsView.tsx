@@ -20,7 +20,7 @@ import {
   type TransactionWithId,
 } from '@recettle/shared';
 import { db } from '../lib/firebase';
-import { formatIdr, formatWibTime, getWibDateKey } from '../lib/format';
+import { formatIdr, formatSourceTag, formatWibTime, getWibDateKey } from '../lib/format';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
 
 interface TransactionsViewProps {
@@ -444,7 +444,7 @@ export function TransactionsView({
                               color: 'var(--ink-secondary)',
                             }}
                           >
-                            <span className="tag">{SOURCE_LABELS[tx.source]}</span>
+                            <span className="tag">{formatSourceTag(tx.source, tx.sourceAccount)}</span>
                             <span>{tx.category}</span>
                             <span className="tabular">
                               {formatWibTime(tx.occurredAt.toDate())} WIB

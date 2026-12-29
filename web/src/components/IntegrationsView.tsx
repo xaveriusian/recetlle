@@ -118,7 +118,7 @@ export function IntegrationsView({ userId }: IntegrationsViewProps) {
         }}
       >
         <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>
-          BCA Gmail auto-sync
+          Bank &amp; wallet Gmail sync
         </div>
         <span className="tag">
           {loading ? 'Checking...' : latestGmailTx ? 'Active' : 'Waiting'}
@@ -259,10 +259,17 @@ export function IntegrationsView({ userId }: IntegrationsViewProps) {
             <code>USER_UID</code> using the values above.
           </li>
           <li>
-            Run <code>syncBcaEmails</code> once to authorize, then add a 15-minute
-            time-driven trigger scanning{' '}
-            <code>from:bca@bca.co.id (in:inbox OR category:updates) is:unread</code>.
-            Duplicates are skipped via <code>ref_</code> / SHA-256 IDs.
+            Run <code>syncBankEmails</code> (or <code>syncBcaEmails</code>) once to
+            authorize, then add a 15-minute time-driven trigger. Supports BCA,
+            Mandiri Livin&apos;, BRI, WONDR by BNI, GoPay, OVO, ShopeePay, and QRIS emails with
+            automatic <code>±10 min</code> duplicate checks.
+          </li>
+          <li>
+            <strong>Multiple Gmail accounts:</strong> install the same script in
+            each Gmail account using the same <code>FIREBASE_PROJECT_ID</code> and{' '}
+            <code>USER_UID</code>. Optionally set <code>ACCOUNT_LABEL</code>{' '}
+            (e.g. <code>personal</code> / <code>work</code>) or{' '}
+            <code>GMAIL_SEARCH_QUERY</code>.
           </li>
         </ol>
       </details>

@@ -1,13 +1,16 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { addDoc, collection, Timestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, onSnapshot, Timestamp } from 'firebase/firestore';
 import {
   inferCategoryFromMerchant,
   type Transaction,
   type TransactionType,
+  type TransactionWithId,
 } from '@recettle/shared';
 import { ScanLine, X } from 'lucide-react';
 import { db } from '../lib/firebase';
-import { fromWibInputString, toWibInputString } from '../lib/format';
+import { findPotentialDuplicate, mergeIntoTransaction } from '../lib/duplicateGuard';
+import { formatIdr, formatWibTime, fromWibInputString, toWibInputString } from '../lib/format';
+import { DEFAULT_QUICK_CHIPS, normalizeQuickChips, type QuickChip } from '../lib/quickChips';
 import { IdrInput } from './IdrInput';
 
 const CATEGORY_OPTIONS = [
@@ -47,8 +50,26 @@ export function ManualEntryModal({
     toWibInputString(new Date()),
   );
   const [note, setNote] = useState('');
+  const [quickChips, setQuickChips] = useState<QuickChip[]>(DEFAULT_QUICK_CHIPS);
+  const [dupMatch, setDupMatch] = useState<TransactionWithId<Timestamp> | null>(null);
+  const [pendingPayload, setPendingPayload] = useState<Transaction<Timestamp> | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'users', userId, 'settings', 'budget'),
+      (snap) => {
+        if (snap.exists()) {
+          setQuickChips(normalizeQuickChips(snap.data().quickChips));
+        } else {
+          setQuickChips(DEFAULT_QUICK_CHIPS);
+        }
+      },
+      () => {},
+    );
+    return unsub;
+  }, [userId]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -116,11 +137,55 @@ export function ManualEntryModal({
         createdAt: now,
         updatedAt: now,
       };
+
+      const duplicate = await findPotentialDuplicate(
+        userId,
+        parsedAmount,
+        occurredDate,
+      );
+      if (duplicate) {
+        setDupMatch(duplicate);
+        setPendingPayload(payload);
+        setSaving(false);
+        return;
+      }
+
       await addDoc(collection(db, 'users', userId, 'transactions'), payload);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save entry.');
     } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleMergeDuplicate() {
+    if (!dupMatch || !pendingPayload) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await mergeIntoTransaction(
+        userId,
+        dupMatch,
+        pendingPayload.note,
+        pendingPayload.referenceNo,
+      );
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to merge entry.');
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveSeparately() {
+    if (!pendingPayload) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await addDoc(collection(db, 'users', userId, 'transactions'), pendingPayload);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save entry.');
       setSaving(false);
     }
   }
@@ -165,6 +230,66 @@ export function ManualEntryModal({
         >
           {error && <div className="alert-banner alert-danger">{error}</div>}
 
+          {dupMatch && pendingPayload && (
+            <div
+              style={{
+                display: 'grid',
+                gap: '10px',
+                padding: '12px',
+                borderRadius: '10px',
+                border: '1px solid var(--amber-border)',
+                background: 'var(--amber-bg)',
+                color: 'var(--amber-ink)',
+                fontSize: '0.84rem',
+              }}
+            >
+              <div>
+                <strong>
+                  Merge with{' '}
+                  {dupMatch.source === 'gmail'
+                    ? 'BCA'
+                    : dupMatch.source === 'ocr'
+                      ? 'OCR'
+                      : 'manual'}{' '}
+                  tx?
+                </strong>
+                <div className="tabular" style={{ marginTop: '2px', fontSize: '0.78rem' }}>
+                  {dupMatch.merchant} · {formatIdr(dupMatch.totalAmount)} ·{' '}
+                  {formatWibTime(dupMatch.occurredAt.toDate())} WIB
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={saving}
+                  onClick={() => void handleMergeDuplicate()}
+                >
+                  Merge
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={saving}
+                  onClick={() => void handleSaveSeparately()}
+                >
+                  Save separately
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={saving}
+                  onClick={() => {
+                    setDupMatch(null);
+                    setPendingPayload(null);
+                  }}
+                >
+                  Edit
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="segmented" role="group" aria-label="Entry type">
             <button
               type="button"
@@ -201,6 +326,30 @@ export function ManualEntryModal({
               onValueChange={setAmount}
               placeholder="0"
             />
+            {quickChips.length > 0 && (
+              <div
+                className="chip-row"
+                aria-label="Quick cash presets"
+                style={{ marginTop: '8px' }}
+              >
+                {quickChips.map((chip) => (
+                  <button
+                    key={`${chip.label}-${chip.amount}`}
+                    type="button"
+                    className="chip tabular"
+                    onClick={() => {
+                      setFlow('expense');
+                      setAmount(String(chip.amount));
+                      setMerchant(chip.merchant);
+                      setCategory(chip.category);
+                      setCategoryTouched(true);
+                    }}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>

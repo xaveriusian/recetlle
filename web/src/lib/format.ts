@@ -75,3 +75,54 @@ export function getWibDateKey(date: Date): string {
     wib.getUTCDate(),
   )}`;
 }
+
+/**
+ * Formats a compact display tag for a transaction source + account.
+ * Distinguishes banks/wallets synced via Gmail instead of hardcoding "BCA".
+ */
+export function formatSourceTag(
+  source: 'gmail' | 'ocr' | 'manual',
+  sourceAccount?: string | null,
+): string {
+  if (source === 'ocr') return 'OCR';
+  if (source === 'manual') return 'Manual';
+  const acct = (sourceAccount || '').toLowerCase();
+  if (acct.includes('wondr') || acct.includes('bni')) return 'WONDR';
+  if (acct.includes('mandiri') || acct.includes('livin')) return 'Mandiri';
+  if (acct.includes('bri') || acct.includes('brimo')) return 'BRI';
+  if (acct.includes('gopay')) return 'GoPay';
+  if (acct.includes('ovo')) return 'OVO';
+  if (acct.includes('shopee')) return 'ShopeePay';
+  if (acct.includes('qris')) return 'QRIS';
+  if (acct.includes('bca')) return 'BCA';
+  return 'Gmail';
+}
+
+/**
+ * Computes days remaining until the next payday (1–31) in WIB (Asia/Jakarta).
+ * Clamps paydayDate to the target month's length and always returns >= 1.
+ */
+export function getDaysUntilPayday(now: Date, paydayDate: number): number {
+  const clampedDay = Math.max(1, Math.min(31, Math.round(paydayDate)));
+  const wib = new Date(now.getTime() + WIB_OFFSET_MS);
+  const y = wib.getUTCFullYear();
+  const m = wib.getUTCMonth();
+  const d = wib.getUTCDate();
+
+  const daysInThisMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const thisMonthPayday = Math.min(clampedDay, daysInThisMonth);
+
+  if (d < thisMonthPayday) {
+    return thisMonthPayday - d;
+  }
+
+  const nextMonth = m + 1;
+  const nextYear = nextMonth > 11 ? y + 1 : y;
+  const nm = nextMonth % 12;
+  const daysInNextMonth = new Date(Date.UTC(nextYear, nm + 1, 0)).getUTCDate();
+  const nextPayday = Math.min(clampedDay, daysInNextMonth);
+
+  const todayUtc = Date.UTC(y, m, d);
+  const targetUtc = Date.UTC(nextYear, nm, nextPayday);
+  return Math.max(1, Math.round((targetUtc - todayUtc) / (24 * 60 * 60 * 1000)));
+}

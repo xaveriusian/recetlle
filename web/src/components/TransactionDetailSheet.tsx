@@ -7,7 +7,7 @@ import {
   type TransactionWithId,
 } from '@recettle/shared';
 import { db } from '../lib/firebase';
-import { fromWibInputString, toWibInputString } from '../lib/format';
+import { formatSourceTag, fromWibInputString, toWibInputString } from '../lib/format';
 import { IdrInput } from './IdrInput';
 
 interface TransactionDetailSheetProps {
@@ -168,7 +168,11 @@ export function TransactionDetailSheet({
               >
                 Transaction details
               </h2>
-              <span className="tag">{SOURCE_LABELS[transaction.source]}</span>
+              <span className="tag">
+                {transaction.source === 'gmail'
+                  ? `${formatSourceTag(transaction.source, transaction.sourceAccount)} Gmail`
+                  : SOURCE_LABELS[transaction.source]}
+              </span>
             </div>
             {transaction.referenceNo && (
               <div

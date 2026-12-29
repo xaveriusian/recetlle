@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { addDoc, collection, Timestamp } from 'firebase/firestore';
 import { createWorker } from 'tesseract.js';
 import { Camera, CheckCircle2, UploadCloud, X } from 'lucide-react';
-import { inferCategoryFromMerchant } from '@recettle/shared';
+import { inferCategoryFromMerchant, type Transaction, type TransactionWithId } from '@recettle/shared';
 import { db } from '../lib/firebase';
-import { formatIdr, fromWibInputString, toWibInputString } from '../lib/format';
+import { findPotentialDuplicate, mergeIntoTransaction } from '../lib/duplicateGuard';
+import { formatIdr, formatWibTime, fromWibInputString, toWibInputString } from '../lib/format';
 import { parseOcrReceiptText } from '../lib/ocrParser';
 import { preprocessReceiptImage } from '../lib/ocrPreprocess';
 import { IdrInput } from './IdrInput';
@@ -47,6 +48,8 @@ export function ScanReceiptView({ userId }: ScanReceiptViewProps) {
     toWibInputString(new Date()),
   );
   const [note, setNote] = useState('');
+  const [dupMatch, setDupMatch] = useState<TransactionWithId<Timestamp> | null>(null);
+  const [pendingPayload, setPendingPayload] = useState<Transaction<Timestamp> | null>(null);
   const [saving, setSaving] = useState(false);
 
   // WebRTC camera state
@@ -158,6 +161,30 @@ export function ScanReceiptView({ userId }: ScanReceiptViewProps) {
       ? fromWibInputString(parsed.occurredAtWib)
       : fromWibInputString(toWibInputString(new Date()));
 
+    const duplicate = await findPotentialDuplicate(userId, total, occurredAtDate);
+    if (duplicate) {
+      const now = Timestamp.now();
+      setDupMatch(duplicate);
+      setPendingPayload({
+        amount,
+        fee,
+        totalAmount: total,
+        merchant: m.slice(0, 200),
+        category: cat.slice(0, 100),
+        transactionType: txType,
+        source: 'ocr',
+        sourceAccount: (parsed.sourceAccount || 'BCA').slice(0, 100),
+        referenceNo: parsed.referenceNo?.trim()
+          ? parsed.referenceNo.trim().slice(0, 200)
+          : null,
+        note: null,
+        occurredAt: Timestamp.fromDate(occurredAtDate),
+        createdAt: now,
+        updatedAt: now,
+      });
+      return false;
+    }
+
     const now = Timestamp.now();
     await addDoc(collection(db, 'users', userId, 'transactions'), {
       amount,
@@ -257,7 +284,7 @@ export function ScanReceiptView({ userId }: ScanReceiptViewProps) {
     setSaving(true);
     try {
       const now = Timestamp.now();
-      await addDoc(collection(db, 'users', userId, 'transactions'), {
+      const payload: Transaction<Timestamp> = {
         amount: Math.max(0, total - fee),
         fee,
         totalAmount: total,
@@ -273,9 +300,62 @@ export function ScanReceiptView({ userId }: ScanReceiptViewProps) {
         occurredAt: Timestamp.fromDate(occurredAtDate),
         createdAt: now,
         updatedAt: now,
-      });
+      };
+
+      const duplicate = await findPotentialDuplicate(userId, total, occurredAtDate);
+      if (duplicate) {
+        setDupMatch(duplicate);
+        setPendingPayload(payload);
+        setSaving(false);
+        return;
+      }
+
+      await addDoc(collection(db, 'users', userId, 'transactions'), payload);
       setSavedBanner(`Saved: ${m} · ${formatIdr(total)} (${category})`);
       setDraft(null);
+      setDupMatch(null);
+      setPendingPayload(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save receipt.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleMergeDuplicate() {
+    if (!dupMatch || !pendingPayload) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await mergeIntoTransaction(
+        userId,
+        dupMatch,
+        note.trim() || pendingPayload.note,
+        pendingPayload.referenceNo,
+      );
+      setSavedBanner(`Merged with ${dupMatch.source.toUpperCase()} entry: ${dupMatch.merchant}`);
+      setDraft(null);
+      setDupMatch(null);
+      setPendingPayload(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to merge receipt.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveSeparately() {
+    if (!pendingPayload) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await addDoc(collection(db, 'users', userId, 'transactions'), pendingPayload);
+      setSavedBanner(
+        `Saved: ${pendingPayload.merchant} · ${formatIdr(pendingPayload.totalAmount)} (${pendingPayload.category})`,
+      );
+      setDraft(null);
+      setDupMatch(null);
+      setPendingPayload(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save receipt.');
     } finally {
@@ -452,6 +532,66 @@ export function ScanReceiptView({ userId }: ScanReceiptViewProps) {
                 background: 'var(--bg)',
               }}
             />
+          )}
+
+          {dupMatch && pendingPayload && (
+            <div
+              style={{
+                display: 'grid',
+                gap: '10px',
+                padding: '12px',
+                borderRadius: '10px',
+                border: '1px solid var(--amber-border)',
+                background: 'var(--amber-bg)',
+                color: 'var(--amber-ink)',
+                fontSize: '0.84rem',
+              }}
+            >
+              <div>
+                <strong>
+                  Merge with{' '}
+                  {dupMatch.source === 'gmail'
+                    ? 'BCA'
+                    : dupMatch.source === 'ocr'
+                      ? 'OCR'
+                      : 'manual'}{' '}
+                  tx?
+                </strong>
+                <div className="tabular" style={{ marginTop: '2px', fontSize: '0.78rem' }}>
+                  {dupMatch.merchant} · {formatIdr(dupMatch.totalAmount)} ·{' '}
+                  {formatWibTime(dupMatch.occurredAt.toDate())} WIB
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={saving}
+                  onClick={() => void handleMergeDuplicate()}
+                >
+                  Merge
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={saving}
+                  onClick={() => void handleSaveSeparately()}
+                >
+                  Save separately
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={saving}
+                  onClick={() => {
+                    setDupMatch(null);
+                    setPendingPayload(null);
+                  }}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
           )}
 
           {draft && (
