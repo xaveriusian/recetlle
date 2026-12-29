@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+shared/node_modules/
+web/node_modules/
+
+# Build outputs
+functions/lib/
+shared/dist/
+web/dist/
+*.tsbuildinfo
+
+# Firebase & Emulator logs/cache
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+pubsub-debug.log
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+serviceAccountKey.json
+
+# OS / Editor
+.DS_Store

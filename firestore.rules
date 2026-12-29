@@ -1,0 +1,107 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isValidTransaction(data) {
+      let requiredFields = [
+        'amount',
+        'fee',
+        'totalAmount',
+        'merchant',
+        'category',
+        'transactionType',
+        'source',
+        'sourceAccount',
+        'referenceNo',
+        'occurredAt',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'amount',
+        'fee',
+        'totalAmount',
+        'merchant',
+        'category',
+        'transactionType',
+        'source',
+        'sourceAccount',
+        'referenceNo',
+        'note',
+        'occurredAt',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredFields)
+        && data.keys().hasOnly(allowedFields)
+        && data.amount is int && data.amount >= 0
+        && data.fee is int && data.fee >= 0
+        && data.totalAmount is int && data.totalAmount >= 0
+        && isNonEmptyString(data.merchant, 200)
+        && isNonEmptyString(data.category, 100)
+        && data.transactionType in ['qris', 'transfer', 'topup', 'payment', 'expense', 'income', 'refund']
+        && data.source in ['gmail', 'ocr', 'manual']
+        && isNonEmptyString(data.sourceAccount, 100)
+        && (data.referenceNo == null || (data.referenceNo is string && data.referenceNo.size() <= 200))
+        && (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 500))
+        && data.occurredAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/transactions/{txId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidTransaction(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidTransaction(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // User settings (monthly budget limit, profile preferences).
+    match /users/{userId}/settings/{settingId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && (
+          (
+            settingId == 'budget'
+            && request.resource.data.keys().hasAll(['monthlyLimit', 'updatedAt'])
+            && request.resource.data.keys().hasOnly(['monthlyLimit', 'updatedAt'])
+            && request.resource.data.monthlyLimit is int
+            && request.resource.data.monthlyLimit >= 0
+            && request.resource.data.updatedAt is timestamp
+          )
+          || (
+            settingId == 'profile'
+            && request.resource.data.keys().hasAll(['displayName', 'avatarDataUrl', 'updatedAt'])
+            && request.resource.data.keys().hasOnly(['displayName', 'avatarDataUrl', 'updatedAt'])
+            && request.resource.data.displayName is string
+            && request.resource.data.displayName.size() <= 100
+            && (request.resource.data.avatarDataUrl == null || (request.resource.data.avatarDataUrl is string && request.resource.data.avatarDataUrl.size() <= 200000))
+            && request.resource.data.updatedAt is timestamp
+          )
+        );
+    }
+
+    // Server-only OAuth tokens and sync state; never readable or writable from clients.
+    match /users/{userId}/integrations/{integrationId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
