@@ -1,0 +1,20 @@
+{
+  "name": "recettle-sync-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight multi-account Gmail OAuth & Firestore auto-sync service for Recettle",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "firebase-admin": "^13.0.2",
+    "googleapis": "^144.0.0"
+  }
+}

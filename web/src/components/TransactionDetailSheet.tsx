@@ -170,7 +170,7 @@ export function TransactionDetailSheet({
               </h2>
               <span className="tag">
                 {transaction.source === 'gmail'
-                  ? `${formatSourceTag(transaction.source, transaction.sourceAccount)} Gmail`
+                  ? `${formatSourceTag(transaction.source, transaction.sourceAccount, transaction.id)} Gmail`
                   : SOURCE_LABELS[transaction.source]}
               </span>
             </div>

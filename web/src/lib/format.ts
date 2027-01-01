@@ -78,24 +78,39 @@ export function getWibDateKey(date: Date): string {
 
 /**
  * Formats a compact display tag for a transaction source + account.
- * Distinguishes banks/wallets synced via Gmail instead of hardcoding "BCA".
+ * Distinguishes banks/wallets synced via Gmail without breaking legacy BCA rows
+ * whose `sourceAccount` only holds a masked account number (e.g. `2760xxxx55`).
  */
 export function formatSourceTag(
   source: 'gmail' | 'ocr' | 'manual',
   sourceAccount?: string | null,
+  txId?: string | null,
 ): string {
   if (source === 'ocr') return 'OCR';
   if (source === 'manual') return 'Manual';
+
+  const id = (txId || '').toLowerCase();
+  if (id.startsWith('ref_wondr_')) return 'WONDR';
+  if (id.startsWith('ref_mandiri_')) return 'Mandiri';
+  if (id.startsWith('ref_bri_')) return 'BRI';
+  if (id.startsWith('ref_gopay_')) return 'GoPay';
+  if (id.startsWith('ref_ovo_')) return 'OVO';
+  if (id.startsWith('ref_shopeepay_')) return 'ShopeePay';
+  if (id.startsWith('ref_qris_')) return 'QRIS';
+  if (id.startsWith('ref_bca_')) return 'BCA';
+
   const acct = (sourceAccount || '').toLowerCase();
-  if (acct.includes('wondr') || acct.includes('bni')) return 'WONDR';
+  if (acct.includes('wondr') || acct.includes('bni') || acct.includes('taplus')) return 'WONDR';
   if (acct.includes('mandiri') || acct.includes('livin')) return 'Mandiri';
-  if (acct.includes('bri') || acct.includes('brimo')) return 'BRI';
+  if (acct.includes('bri') || acct.includes('brimo') || acct.includes('britama') || acct.includes('simpedes')) return 'BRI';
   if (acct.includes('gopay')) return 'GoPay';
   if (acct.includes('ovo')) return 'OVO';
   if (acct.includes('shopee')) return 'ShopeePay';
   if (acct.includes('qris')) return 'QRIS';
-  if (acct.includes('bca')) return 'BCA';
-  return 'Gmail';
+  if (acct.includes('bca') || acct.includes('tahapan') || acct.includes('mybca')) return 'BCA';
+
+  // Legacy Gmail imports only scanned BCA and stored masked account numbers (e.g. "2760xxxx55").
+  return 'BCA';
 }
 
 /**

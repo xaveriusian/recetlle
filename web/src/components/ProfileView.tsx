@@ -18,6 +18,7 @@ import {
 } from '../lib/quickChips';
 import { IdrInput } from './IdrInput';
 import { IntegrationsView } from './IntegrationsView';
+import { LinkedEmailsSection } from './LinkedEmailsSection';
 
 export interface UserProfilePrefs {
   displayName: string;
@@ -541,6 +542,9 @@ export function ProfileView({ user, profilePrefs }: ProfileViewProps) {
           </button>
         </div>
       </section>
+
+      {/* Linked Email Accounts (Gmail + Alias Auto-Forward) */}
+      <LinkedEmailsSection userId={user.uid} />
 
       {/* Embedded BCA Gmail Auto-Sync */}
       <IntegrationsView userId={user.uid} />

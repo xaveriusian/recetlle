@@ -602,7 +602,14 @@ function parseReceiptEmail(from, subject, htmlOrText, fallbackDate, accountLabel
 
   var transactionType = inferTransactionType(subject || '', text, provider.id);
   var merchant = extractField(text, provider.merchantLabels) || provider.label + ' Transaction';
-  var baseAccount = extractField(text, provider.accountLabels) || provider.label;
+  var extractedAccount = extractField(text, provider.accountLabels);
+  var baseAccount = provider.label;
+  if (extractedAccount) {
+    baseAccount = extractedAccount.toLowerCase().indexOf(provider.id) !== -1 ||
+      extractedAccount.toLowerCase().indexOf(provider.label.toLowerCase()) !== -1
+      ? extractedAccount
+      : provider.label + ' · ' + extractedAccount;
+  }
   var sourceAccount = accountLabel ? baseAccount + ' (' + accountLabel + ')' : baseAccount;
   var referenceNo = extractField(text, provider.refLabels);
 

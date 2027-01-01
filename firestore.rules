@@ -97,6 +97,34 @@ service cloud.firestore {
         );
     }
 
+    // Allow users to read and dismiss forwarding confirmation codes on their own user doc.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow update: if isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['pendingForwardCode', 'pendingForwardAt']);
+    }
+
+    // Gmail `+` alias routing records owned by the authenticated user.
+    match /syncAliases/{aliasCode} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.label is string
+        && request.resource.data.active is bool;
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Allow users to read their linked Gmail metadata (tokens stay encrypted; backend writes via Admin SDK).
+    match /users/{userId}/linkedGmails/{emailHash} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
     // Server-only OAuth tokens and sync state; never readable or writable from clients.
     match /users/{userId}/integrations/{integrationId} {
       allow read, write: if false;

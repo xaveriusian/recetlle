@@ -672,7 +672,7 @@ export function DashboardView({
                           color: 'var(--ink-secondary)',
                         }}
                       >
-                        <span className="tag">{formatSourceTag(tx.source, tx.sourceAccount)}</span>
+                        <span className="tag">{formatSourceTag(tx.source, tx.sourceAccount, tx.id)}</span>
                         <span>{tx.category}</span>
                         <span className="tabular">
                           {formatWibDateTime(tx.occurredAt.toDate())} WIB
