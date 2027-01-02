@@ -118,6 +118,8 @@ export async function runSyncOnce() {
         console.error(`[sync] failed for ${docSnap.ref.path}:`, err.message);
       }
     }
+  } catch (err) {
+    console.error('[worker] sync failed:', err.message);
   } finally {
     running = false;
   }
