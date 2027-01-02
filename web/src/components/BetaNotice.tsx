@@ -1,5 +1,5 @@
 const WHATSAPP_FEEDBACK_URL =
-  'https://wa.me/6281298795858?text=Hi%20Jacob%2C%20saya%20mau%20kasih%20feedback%20untuk%20Recettle%20Beta.';
+  'https://wa.me/6285128009510?text=Hi%20Jacob%2C%20saya%20mau%20kasih%20feedback%20untuk%20Recettle%20Beta.';
 
 export function BetaBadge() {
   return (

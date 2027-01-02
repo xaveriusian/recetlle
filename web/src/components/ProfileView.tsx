@@ -584,7 +584,7 @@ export function ProfileView({ user, profilePrefs }: ProfileViewProps) {
         </div>
 
         <a
-          href={`https://wa.me/6281298795858?text=Hi%20Jacob%2C%20saya%20mau%20daftar%20Recettle%20Founding%20Beta%20(Rp%2029.000%2Fbln).%20UID%3A%20${encodeURIComponent(user.uid)}`}
+          href={`https://wa.me/6285128009510?text=Hi%20Jacob%2C%20saya%20mau%20daftar%20Recettle%20Founding%20Beta%20(Rp%2029.000%2Fbln).%20UID%3A%20${encodeURIComponent(user.uid)}`}
           target="_blank"
           rel="noopener noreferrer"
           className="btn btn-primary"
