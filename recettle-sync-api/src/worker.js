@@ -4,7 +4,20 @@ import { db, Timestamp, FieldValue } from './firebase.js';
 import { parseBankEmail } from './parser.js';
 
 const GMAIL_QUERY =
-  'from:(bca.co.id OR mandiri.co.id OR bri.co.id OR gojek.com OR grab.com OR shopeepay.co.id) newer_than:1d';
+  'from:(bca.co.id OR mandiri.co.id OR bri.co.id OR bni.co.id OR gojek.com OR grab.com OR shopeepay.co.id) newer_than:1d';
+
+function isTokenRevokedError(err) {
+  const msg = String(err?.message || '').toLowerCase();
+  const reason = String(err?.response?.data?.error || '').toLowerCase();
+  const status = err?.code || err?.response?.status;
+  return (
+    status === 401 ||
+    reason === 'invalid_grant' ||
+    msg.includes('invalid_grant') ||
+    msg.includes('token has been expired or revoked') ||
+    msg.includes('invalid credentials')
+  );
+}
 
 function decodeBody(payload) {
   if (!payload) return '';
@@ -75,8 +88,8 @@ async function syncAccountDoc(docSnap) {
       .collection('transactions')
       .doc(`email_${parsed.refId}`);
 
-    await txRef.set(
-      {
+    try {
+      await txRef.create({
         amount: parsed.amount,
         fee: 0,
         totalAmount: parsed.amount,
@@ -90,13 +103,20 @@ async function syncAccountDoc(docSnap) {
         occurredAt: Timestamp.fromDate(parsed.timestamp),
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
-    synced += 1;
+      });
+      synced += 1;
+    } catch (writeErr) {
+      // gRPC ALREADY_EXISTS (6) means this email was already imported — never overwrite user notes/edits.
+      if (writeErr?.code !== 6 && !String(writeErr?.message || '').includes('ALREADY_EXISTS')) {
+        throw writeErr;
+      }
+    }
   }
 
-  await docSnap.ref.set({ lastSyncedAt: FieldValue.serverTimestamp() }, { merge: true });
+  await docSnap.ref.set(
+    { lastSyncedAt: FieldValue.serverTimestamp(), lastError: null },
+    { merge: true },
+  );
   console.log(`[sync] uid=${uid} email=${data.email} checked=${messages.length} synced=${synced}`);
 }
 
@@ -115,7 +135,15 @@ export async function runSyncOnce() {
       try {
         await syncAccountDoc(docSnap);
       } catch (err) {
-        console.error(`[sync] failed for ${docSnap.ref.path}:`, err.message);
+        if (isTokenRevokedError(err)) {
+          console.warn(`[sync] token revoked/expired for ${docSnap.ref.path} — marking active=false`);
+          await docSnap.ref.set(
+            { active: false, lastError: 'Reconnect needed' },
+            { merge: true },
+          ).catch(() => {});
+        } else {
+          console.error(`[sync] failed for ${docSnap.ref.path}:`, err.message);
+        }
       }
     }
   } catch (err) {

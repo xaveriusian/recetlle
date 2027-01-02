@@ -65,7 +65,14 @@ export function LinkedEmailsSection({ userId }: LinkedEmailsSectionProps) {
       const nextUrl = `${window.location.pathname}${next ? `?${next}` : ''}${window.location.hash}`;
       window.history.replaceState({}, '', nextUrl);
     } else if (params.get('linked') === 'error') {
-      setError('Failed to connect Gmail account. Please try again.');
+      const reason = params.get('reason');
+      if (reason === 'access_denied') {
+        setError('Gmail connection cancelled. Please try again when ready.');
+      } else if (reason === 'no_refresh_token') {
+        setError('Google did not grant offline access. Please disconnect in Google Account and reconnect.');
+      } else {
+        setError('Failed to connect Gmail account. Please try again.');
+      }
       params.delete('linked');
       params.delete('reason');
       const next = params.toString();

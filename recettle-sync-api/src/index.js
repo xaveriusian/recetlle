@@ -10,6 +10,32 @@ app.use(express.json());
 
 const PORT = Number(process.env.PORT || 3000);
 const APP_URL = (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
+const ALLOWED_ORIGINS = new Set([
+  APP_URL,
+  'http://localhost:5173',
+  'http://127.0.0.1:4173',
+]);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+  return next();
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[process] unhandledRejection:', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[process] uncaughtException:', err);
+});
 
 function createOAuthClient() {
   return new google.auth.OAuth2(
@@ -44,6 +70,13 @@ app.get('/auth/google', (req, res) => {
 });
 
 app.get('/auth/google/callback', async (req, res) => {
+  const oauthError = String(req.query.error || '').trim();
+  if (oauthError) {
+    return res.redirect(
+      `${APP_URL}/profile?linked=error&reason=${encodeURIComponent(oauthError)}`,
+    );
+  }
+
   const code = String(req.query.code || '').trim();
   const uid = String(req.query.state || '').trim();
 
@@ -77,6 +110,8 @@ app.get('/auth/google/callback', async (req, res) => {
           email,
           encryptedRefreshToken: encryptToken(tokens.refresh_token),
           active: true,
+          lastError: null,
+          connectedAt: FieldValue.serverTimestamp(),
           lastSyncedAt: null,
           createdAt: FieldValue.serverTimestamp(),
         },
@@ -130,7 +165,7 @@ app.delete('/auth/google/:emailHash', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`[recettle-sync-api] listening on :${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[recettle-sync-api] listening on 0.0.0.0:${PORT}`);
   startSyncWorker();
 });

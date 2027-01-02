@@ -142,6 +142,8 @@ function inferCategory(merchant, type) {
   }
   if (type === 'transfer') return 'Transfer';
   if (type === 'topup') return 'Top-Up';
+  if (type === 'refund') return 'Refund';
+  if (type === 'income') return 'Income';
   return 'Uncategorized';
 }
 
@@ -159,7 +161,7 @@ export function parseBankEmail(from, subject, htmlOrText, fallbackDate) {
     const inline = text.match(/(?:total|amount|nominal|bayar)[^\n\d]{0,20}(?:rp|idr)\.?\s*([\d.,]+)/i);
     if (inline) amount = parseIdr(inline[1]);
   }
-  if (!amount || amount <= 0) return null;
+  if (!Number.isSafeInteger(amount) || amount <= 0) return null;
 
   const merchant = (extractField(text, provider.merchantLabels) || `${provider.label} Transaction`).slice(0, 200);
   const dateRaw = extractField(text, ['Tanggal Transaksi', 'Waktu Transaksi', 'Transaction Date', 'Date & Time', 'Tanggal', 'Date']);
@@ -168,11 +170,15 @@ export function parseBankEmail(from, subject, htmlOrText, fallbackDate) {
   const combined = `${subject}\n${text}`.toLowerCase();
   const transactionType = combined.includes('qris')
     ? 'qris'
-    : combined.includes('transfer')
-      ? 'transfer'
-      : combined.includes('top up') || combined.includes('topup')
-        ? 'topup'
-        : 'expense';
+    : combined.includes('refund') || combined.includes('pengembalian')
+      ? 'refund'
+      : combined.includes('dana masuk') || combined.includes('kredit')
+        ? 'income'
+        : combined.includes('transfer')
+          ? 'transfer'
+          : combined.includes('top up') || combined.includes('topup')
+            ? 'topup'
+            : 'expense';
 
   const rawRef = extractField(text, provider.refLabels);
   const refId = rawRef
