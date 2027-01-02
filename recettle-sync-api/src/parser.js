@@ -22,17 +22,68 @@ const PROVIDER_REGISTRY = [
     id: 'bca',
     label: 'BCA',
     match: /bca\.co\.id|mybca/i,
-    amountLabels: ['Pay Amount', 'Nominal Transaksi', 'Jumlah Transfer', 'Total Pembayaran', 'Transaction Amount', 'Transfer Amount', 'Nominal', 'Amount'],
-    merchantLabels: ['Company/Product Name', 'Nama Merchant', 'Merchant Name', 'Payment to', 'Nama Penerima', 'Beneficiary Name', 'Penerima', 'Destination Account', 'To'],
-    refLabels: ['No. Referensi', 'Nomor Referensi', 'Reference Number', 'Reference No', 'Ref No', 'Transaction ID', 'Journal No'],
+    amountLabels: [
+      'Pay Amount',
+      'Nominal Transaksi',
+      'Jumlah Transfer',
+      'Total Pembayaran',
+      'Transaction Amount',
+      'Transfer Amount',
+      'Total Amount',
+      'Nominal',
+      'Jumlah',
+      'Amount',
+    ],
+    merchantLabels: [
+      'Company/Product Name',
+      'Nama Merchant',
+      'Merchant Name',
+      'Payment to',
+      'Nama Penerima',
+      'Beneficiary Name',
+      'Penerima',
+      'Destination Account',
+      'To',
+    ],
+    refLabels: [
+      'No. Referensi',
+      'Nomor Referensi',
+      'Reference Number',
+      'Reference No',
+      'Ref No',
+      'Transaction ID',
+      'Journal No',
+    ],
   },
   {
     id: 'mandiri',
     label: "Mandiri Livin'",
     match: /mandiri\.co\.id|livin/i,
-    amountLabels: ['Total Pembayaran', 'Total Transaksi', 'Nominal Transaksi', 'Nominal Transfer', 'Nominal', 'Total Amount', 'Amount'],
-    merchantLabels: ['Nama Merchant', 'Penerima', 'Tujuan', 'Nama Penerima', 'Penyedia Jasa', 'Merchant', 'Beneficiary'],
-    refLabels: ['No. Transaksi', 'Nomor Referensi', 'No. Referensi', 'Reference Number', 'Transaction ID'],
+    amountLabels: [
+      'Total Pembayaran',
+      'Total Transaksi',
+      'Nominal Transaksi',
+      'Nominal Transfer',
+      'Nominal',
+      'Total Amount',
+      'Amount',
+    ],
+    merchantLabels: [
+      'Nama Merchant',
+      'Penerima',
+      'Tujuan',
+      'Nama Penerima',
+      'Penyedia Jasa',
+      'Merchant',
+      'Beneficiary',
+    ],
+    refLabels: [
+      'No. Transaksi',
+      'Nomor Referensi',
+      'No. Referensi',
+      'Reference Number',
+      'Transaction ID',
+    ],
   },
   {
     id: 'bri',
@@ -124,11 +175,19 @@ function parseWibDate(raw, fallbackDate) {
 }
 
 function extractField(text, labels) {
+  const lines = text.split('\n');
   for (const label of labels) {
     const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = text.match(new RegExp(`^${escaped}\\.?(?:\\s*[:\\-]\\s*|\\s*\\t\\s*)(.+)$`, 'im'));
-    if (match?.[1]) {
-      const val = match[1].replace(/\t+/g, ' ').trim();
+    // 1. Same-line: "Label : Value" or "Label\tValue"
+    const sameLine = text.match(new RegExp(`^${escaped}\\.?(?:\\s*[:\\-]\\s*|\\s*\\t\\s*)(.+)$`, 'im'));
+    if (sameLine?.[1]) {
+      const val = sameLine[1].replace(/\t+/g, ' ').trim();
+      if (val && val !== '-') return val;
+    }
+    // 2. Next-line: HTML table/div stacked as "Label\nValue"
+    const labelIdx = lines.findIndex((l) => new RegExp(`^${escaped}\\.?\\s*[:\\-]?$`, 'i').test(l.trim()));
+    if (labelIdx !== -1 && lines[labelIdx + 1]) {
+      const val = lines[labelIdx + 1].replace(/\t+/g, ' ').trim();
       if (val && val !== '-') return val;
     }
   }
@@ -150,7 +209,15 @@ function inferCategory(merchant, type) {
 export function parseBankEmail(from, subject, htmlOrText, fallbackDate) {
   const provider =
     PROVIDER_REGISTRY.find((p) => p.match.test(from) || p.match.test(subject)) ||
-    (/qris/i.test(subject) ? { id: 'qris', label: 'QRIS', amountLabels: ['Total Pembayaran', 'Nominal', 'Total', 'Amount'], merchantLabels: ['Nama Merchant', 'Merchant', 'Penerima'], refLabels: ['No. Referensi', 'RRN', 'Transaction ID'] } : null);
+    (/qris/i.test(subject)
+      ? {
+          id: 'qris',
+          label: 'QRIS',
+          amountLabels: ['Total Pembayaran', 'Nominal', 'Total', 'Amount'],
+          merchantLabels: ['Nama Merchant', 'Merchant', 'Penerima'],
+          refLabels: ['No. Referensi', 'RRN', 'Transaction ID'],
+        }
+      : null);
   if (!provider) return null;
 
   const text = stripHtml(htmlOrText);
@@ -158,8 +225,13 @@ export function parseBankEmail(from, subject, htmlOrText, fallbackDate) {
 
   let amount = parseIdr(extractField(text, provider.amountLabels));
   if (!amount) {
-    const inline = text.match(/(?:total|amount|nominal|bayar)[^\n\d]{0,20}(?:rp|idr)\.?\s*([\d.,]+)/i);
+    const inline = text.match(/(?:total|amount|nominal|bayar|jumlah|debit|transfer|sebesar)[^\n\d]{0,30}(?:rp|idr)\.?\s*([\d.,]+)/i);
     if (inline) amount = parseIdr(inline[1]);
+  }
+  if (!amount) {
+    // Last-resort: first valid Rp / IDR amount in the email
+    const anyIdr = text.match(/(?:rp|idr)\.?\s*([\d]{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?)/i);
+    if (anyIdr) amount = parseIdr(anyIdr[1]);
   }
   if (!Number.isSafeInteger(amount) || amount <= 0) return null;
 
