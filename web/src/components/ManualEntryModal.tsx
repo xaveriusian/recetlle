@@ -9,7 +9,7 @@ import {
 import { ScanLine, X } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { findPotentialDuplicate, mergeIntoTransaction } from '../lib/duplicateGuard';
-import { formatIdr, formatWibTime, fromWibInputString, toWibInputString } from '../lib/format';
+import { formatIdr, formatSourceTag, formatWibTime, fromWibInputString, toWibInputString } from '../lib/format';
 import { DEFAULT_QUICK_CHIPS, normalizeQuickChips, type QuickChip } from '../lib/quickChips';
 import { IdrInput } from './IdrInput';
 
@@ -245,13 +245,7 @@ export function ManualEntryModal({
             >
               <div>
                 <strong>
-                  Merge with{' '}
-                  {dupMatch.source === 'gmail'
-                    ? 'BCA'
-                    : dupMatch.source === 'ocr'
-                      ? 'OCR'
-                      : 'manual'}{' '}
-                  tx?
+                  Merge with {formatSourceTag(dupMatch.source, dupMatch.sourceAccount, dupMatch.id)} tx?
                 </strong>
                 <div className="tabular" style={{ marginTop: '2px', fontSize: '0.78rem' }}>
                   {dupMatch.merchant} · {formatIdr(dupMatch.totalAmount)} ·{' '}

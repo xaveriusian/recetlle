@@ -32,7 +32,7 @@ interface TransactionsViewProps {
 const INCOME_TYPES = new Set<TransactionType>(['income', 'refund']);
 
 const SOURCE_LABELS: Record<TransactionSource, string> = {
-  gmail: 'BCA',
+  gmail: 'Gmail',
   ocr: 'OCR',
   manual: 'Manual',
 };

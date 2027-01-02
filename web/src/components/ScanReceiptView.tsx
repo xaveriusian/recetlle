@@ -5,7 +5,7 @@ import { Camera, CheckCircle2, UploadCloud, X } from 'lucide-react';
 import { inferCategoryFromMerchant, type Transaction, type TransactionWithId } from '@recettle/shared';
 import { db } from '../lib/firebase';
 import { findPotentialDuplicate, mergeIntoTransaction } from '../lib/duplicateGuard';
-import { formatIdr, formatWibTime, fromWibInputString, toWibInputString } from '../lib/format';
+import { formatIdr, formatSourceTag, formatWibTime, fromWibInputString, toWibInputString } from '../lib/format';
 import { parseOcrReceiptText } from '../lib/ocrParser';
 import { preprocessReceiptImage } from '../lib/ocrPreprocess';
 import { IdrInput } from './IdrInput';
@@ -549,13 +549,7 @@ export function ScanReceiptView({ userId }: ScanReceiptViewProps) {
             >
               <div>
                 <strong>
-                  Merge with{' '}
-                  {dupMatch.source === 'gmail'
-                    ? 'BCA'
-                    : dupMatch.source === 'ocr'
-                      ? 'OCR'
-                      : 'manual'}{' '}
-                  tx?
+                  Merge with {formatSourceTag(dupMatch.source, dupMatch.sourceAccount, dupMatch.id)} tx?
                 </strong>
                 <div className="tabular" style={{ marginTop: '2px', fontSize: '0.78rem' }}>
                   {dupMatch.merchant} · {formatIdr(dupMatch.totalAmount)} ·{' '}

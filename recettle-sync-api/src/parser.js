@@ -136,10 +136,11 @@ const PROVIDER_REGISTRY = [
 ];
 
 const CATEGORY_RULES = [
-  { category: 'Shopping', keywords: ['shopee', 'tokopedia', 'lazada', 'blibli', 'indomaret', 'alfamart', 'alfamidi', 'superindo', 'familymart'] },
+  { category: 'Shopping', keywords: ['shopee', 'tokopedia', 'lazada', 'blibli', 'indomaret', 'alfamart', 'alfamidi', 'superindo', 'familymart', 'mart'] },
   { category: 'Transport', keywords: ['gojek', 'goride', 'gocar', 'grab', 'maxim', 'bluebird', 'mrt', 'kai', 'whoosh', 'pertamina', 'shell', 'parkir', 'bensin'] },
   { category: 'Bills', keywords: ['pln', 'listrik', 'telkomsel', 'indosat', 'pdam', 'bpjs', 'indihome', 'biznet'] },
-  { category: 'Food & Beverage', keywords: ['warteg', 'warung', 'kopi', 'coffee', 'starbucks', 'kenangan', 'janji jiwa', 'fore', 'mcd', 'kfc', 'hokben', 'gofood', 'grabfood', 'shopeefood'] },
+  { category: 'Food & Beverage', keywords: ['warteg', 'warung', 'kopi', 'coffee', 'starbucks', 'kenangan', 'janji jiwa', 'fore', 'mcd', 'kfc', 'hokben', 'gofood', 'grabfood', 'shopeefood', 'resto', 'bakery', 'roti', 'cafe'] },
+  { category: 'Health', keywords: ['apotek', 'apotheke', 'kimia farma', 'century', 'guardian', 'watsons', 'klinik', 'rumah sakit'] },
   { category: 'Entertainment', keywords: ['netflix', 'spotify', 'youtube', 'steam', 'xxi', 'cgv'] },
 ];
 
@@ -211,6 +212,7 @@ function inferCategory(merchant, type) {
   if (type === 'topup') return 'Top-Up';
   if (type === 'refund') return 'Refund';
   if (type === 'income') return 'Income';
+  if (type === 'qris') return 'QRIS';
   return 'Uncategorized';
 }
 

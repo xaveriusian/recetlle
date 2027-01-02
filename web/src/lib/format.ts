@@ -90,27 +90,35 @@ export function formatSourceTag(
   if (source === 'manual') return 'Manual';
 
   const id = (txId || '').toLowerCase();
+  if (id.startsWith('ref_bsi_')) return 'BSI';
   if (id.startsWith('ref_wondr_')) return 'WONDR';
   if (id.startsWith('ref_mandiri_')) return 'Mandiri';
   if (id.startsWith('ref_bri_')) return 'BRI';
   if (id.startsWith('ref_gopay_')) return 'GoPay';
+  if (id.startsWith('ref_grab_')) return 'Grab';
   if (id.startsWith('ref_ovo_')) return 'OVO';
   if (id.startsWith('ref_shopeepay_')) return 'ShopeePay';
   if (id.startsWith('ref_qris_')) return 'QRIS';
   if (id.startsWith('ref_bca_')) return 'BCA';
 
-  const acct = (sourceAccount || '').toLowerCase();
+  const rawAcct = (sourceAccount || '').trim();
+  const acct = rawAcct.toLowerCase();
+  if (acct.includes('bsi') || acct.includes('byond') || acct.includes('bankbsi')) return 'BSI';
   if (acct.includes('wondr') || acct.includes('bni') || acct.includes('taplus')) return 'WONDR';
   if (acct.includes('mandiri') || acct.includes('livin')) return 'Mandiri';
   if (acct.includes('bri') || acct.includes('brimo') || acct.includes('britama') || acct.includes('simpedes')) return 'BRI';
-  if (acct.includes('gopay')) return 'GoPay';
+  if (acct.includes('gopay') || acct.includes('gojek')) return 'GoPay';
+  if (acct.includes('grab')) return 'Grab';
   if (acct.includes('ovo')) return 'OVO';
   if (acct.includes('shopee')) return 'ShopeePay';
   if (acct.includes('qris')) return 'QRIS';
   if (acct.includes('bca') || acct.includes('tahapan') || acct.includes('mybca')) return 'BCA';
 
-  // Legacy Gmail imports only scanned BCA and stored masked account numbers (e.g. "2760xxxx55").
-  return 'BCA';
+  // Legacy BCA Gmail imports stored bare masked account numbers (e.g. "2760xxxx55").
+  if (/^\d{2,}[x*]+\d+$/i.test(rawAcct)) return 'BCA';
+  if (rawAcct) return rawAcct;
+
+  return 'Gmail';
 }
 
 /**

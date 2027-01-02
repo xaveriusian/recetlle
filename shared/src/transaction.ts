@@ -259,5 +259,6 @@ export function inferCategoryFromMerchant(
   if (transactionType === 'topup') return 'Top-Up';
   if (transactionType === 'income') return 'Income';
   if (transactionType === 'refund') return 'Refund';
+  if (transactionType === 'qris') return 'QRIS';
   return 'Uncategorized';
 }
