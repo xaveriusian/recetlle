@@ -5,6 +5,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import { auth, googleProvider } from '../lib/firebase';
+import { BetaBadge, BetaNotice } from './BetaNotice';
 import { RecettleLogo } from './RecettleLogo';
 
 export function AuthScreen() {
@@ -61,11 +62,16 @@ export function AuthScreen() {
           <span style={{ fontSize: '1.15rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
             Recettle
           </span>
+          <BetaBadge />
         </div>
 
-        <p style={{ color: 'var(--ink-secondary)', fontSize: '0.86rem', margin: '0 0 18px' }}>
+        <p style={{ color: 'var(--ink-secondary)', fontSize: '0.86rem', margin: '0 0 12px' }}>
           Track BCA and Indonesian e-wallet spending in IDR.
         </p>
+
+        <div style={{ marginBottom: '16px' }}>
+          <BetaNotice />
+        </div>
 
         <div className="segmented" style={{ marginBottom: '16px' }}>
           <button

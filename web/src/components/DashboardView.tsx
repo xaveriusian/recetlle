@@ -20,6 +20,7 @@ import {
 } from '@recettle/shared';
 import { db } from '../lib/firebase';
 import { formatIdr, formatSourceTag, formatWibDateTime, getDaysUntilPayday, getWibDateKey } from '../lib/format';
+import { BetaBadge } from './BetaNotice';
 import { IdrInput } from './IdrInput';
 import { RecettleLogo } from './RecettleLogo';
 import { TransactionDetailSheet } from './TransactionDetailSheet';
@@ -322,6 +323,7 @@ export function DashboardView({
           <h1 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
             Recettle
           </h1>
+          <BetaBadge />
         </div>
         <h1
           className="desktop-only-title"

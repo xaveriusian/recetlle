@@ -16,6 +16,7 @@ import {
   normalizeQuickChips,
   type QuickChip,
 } from '../lib/quickChips';
+import { BetaNotice } from './BetaNotice';
 import { IdrInput } from './IdrInput';
 import { LinkedEmailsSection } from './LinkedEmailsSection';
 
@@ -29,7 +30,7 @@ interface ProfileViewProps {
   profilePrefs: UserProfilePrefs;
 }
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '0.9-beta';
 
 async function compressAvatarFile(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -304,6 +305,8 @@ export function ProfileView({ user, profilePrefs }: ProfileViewProps) {
         </p>
       </div>
 
+      <BetaNotice />
+
       {statusMsg && (
         <div
           style={{
@@ -545,19 +548,53 @@ export function ProfileView({ user, profilePrefs }: ProfileViewProps) {
       {/* Linked Email Accounts (OAuth) */}
       <LinkedEmailsSection userId={user.uid} />
 
-      {/* Plan */}
-      <section className="card" style={{ paddingTop: '6px', paddingBottom: '6px' }}>
-        <div className="list-row" style={{ cursor: 'default' }}>
-          <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>Starter</span>
-          <span style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>Free</span>
+      {/* Founding Beta Plan Card */}
+      <section className="card" style={{ display: 'grid', gap: '12px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--ink)' }}>
+              Recettle Founding Beta
+            </div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)', marginTop: '2px' }}>
+              Locked-in founding beta rate
+            </div>
+          </div>
+          <div className="tabular" style={{ textAlign: 'right' }}>
+            <div
+              style={{
+                fontSize: '0.76rem',
+                color: 'var(--ink-muted)',
+                textDecoration: 'line-through',
+              }}
+            >
+              Rp 49.000/bln
+            </div>
+            <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--accent)' }}>
+              Rp 29.000/bln
+            </div>
+          </div>
         </div>
-        <div className="list-row" style={{ cursor: 'default' }}>
-          <span style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
-            Recettle Pro
-          </span>
-          <span style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-            Coming soon
-          </span>
+
+        <a
+          href={`https://wa.me/6281298795858?text=Hi%20Jacob%2C%20saya%20mau%20daftar%20Recettle%20Founding%20Beta%20(Rp%2029.000%2Fbln).%20UID%3A%20${encodeURIComponent(user.uid)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-primary"
+          style={{ width: '100%', textDecoration: 'none' }}
+        >
+          Join Beta via WhatsApp
+        </a>
+
+        <div style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', textAlign: 'center' }}>
+          Pembayaran manual via QRIS / transfer setelah konfirmasi WhatsApp.
         </div>
       </section>
 
@@ -583,7 +620,7 @@ export function ProfileView({ user, profilePrefs }: ProfileViewProps) {
             Version
           </span>
           <span className="mono" style={{ fontSize: '0.84rem' }}>
-            v{APP_VERSION}
+            Recettle v{APP_VERSION}
           </span>
         </div>
         <div className="list-row" style={{ cursor: 'default' }}>

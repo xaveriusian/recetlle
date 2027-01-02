@@ -12,6 +12,7 @@ import {
 import { auth, db } from './lib/firebase';
 import { getWibDateKey } from './lib/format';
 import { AuthScreen } from './components/AuthScreen';
+import { BetaBadge } from './components/BetaNotice';
 import { DashboardView } from './components/DashboardView';
 import { EntryActionSheet } from './components/EntryActionSheet';
 import { ManualEntryModal } from './components/ManualEntryModal';
@@ -126,6 +127,7 @@ export function App() {
           <div className="brand-row">
             <RecettleLogo size={28} />
             <span>Recettle</span>
+            <BetaBadge />
           </div>
           <nav className="nav-list" aria-label="Main navigation">
             <button
