@@ -3,7 +3,7 @@ import express from 'express';
 import { google } from 'googleapis';
 import { decryptToken, encryptToken, hashEmail } from './crypto.js';
 import { db, FieldValue } from './firebase.js';
-import { startSyncWorker } from './worker.js';
+import { runSyncOnce, startSyncWorker } from './worker.js';
 
 const app = express();
 app.use(express.json());
@@ -82,6 +82,8 @@ app.get('/auth/google/callback', async (req, res) => {
         },
         { merge: true },
       );
+
+    void runSyncOnce();
 
     return res.redirect(`${APP_URL}/profile?linked=success`);
   } catch (err) {
