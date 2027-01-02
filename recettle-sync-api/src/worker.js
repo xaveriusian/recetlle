@@ -3,8 +3,8 @@ import { decryptToken } from './crypto.js';
 import { db, Timestamp, FieldValue } from './firebase.js';
 import { parseBankEmail } from './parser.js';
 
-const GMAIL_QUERY =
-  'from:(bca.co.id OR mandiri.co.id OR bri.co.id OR bni.co.id OR gojek.com OR grab.com OR shopeepay.co.id) newer_than:1d';
+const GMAIL_BASE_QUERY =
+  'from:(bca.co.id OR mandiri.co.id OR bri.co.id OR bankbsi.co.id OR bsi.co.id OR gojek.com OR grab.com OR shopeepay.co.id)';
 
 function isTokenRevokedError(err) {
   const msg = String(err?.message || '').toLowerCase();
@@ -58,10 +58,12 @@ async function syncAccountDoc(docSnap) {
   oauth2.setCredentials({ refresh_token: decryptToken(data.encryptedRefreshToken) });
 
   const gmail = google.gmail({ version: 'v1', auth: oauth2 });
+  const isFirstSync = !data.lastSyncedAt;
+  const query = `${GMAIL_BASE_QUERY} ${isFirstSync ? 'newer_than:90d' : 'newer_than:2d'}`;
   const listRes = await gmail.users.messages.list({
     userId: 'me',
-    q: GMAIL_QUERY,
-    maxResults: 30,
+    q: query,
+    maxResults: isFirstSync ? 100 : 30,
   });
 
   const messages = listRes.data.messages || [];
@@ -80,7 +82,10 @@ async function syncAccountDoc(docSnap) {
     const body = decodeBody(msgRes.data.payload);
 
     const parsed = parseBankEmail(from, subject, body, new Date(internalMs));
-    if (!parsed) continue;
+    if (!parsed) {
+      console.log(`[sync:skip] uid=${uid} from="${from}" subject="${subject}"`);
+      continue;
+    }
 
     const txRef = db
       .collection('users')

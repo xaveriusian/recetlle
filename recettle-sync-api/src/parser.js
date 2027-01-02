@@ -94,6 +94,14 @@ const PROVIDER_REGISTRY = [
     refLabels: ['Nomor Referensi', 'No. Referensi', 'Ref No', 'Reference No', 'Kode Bayar'],
   },
   {
+    id: 'bsi',
+    label: 'BSI',
+    match: /bankbsi\.co\.id|bsi\.co\.id|byond/i,
+    amountLabels: ['Total Transaksi', 'Nominal Transaksi', 'Total Pembayaran', 'Jumlah Transfer', 'Nominal', 'Total', 'Amount'],
+    merchantLabels: ['Nama Merchant', 'Nama Penerima', 'Penerima', 'Tujuan', 'Merchant', 'Beneficiary'],
+    refLabels: ['No. Referensi', 'Nomor Referensi', 'No. Transaksi', 'Kode Referensi', 'Reference No', 'FT Number'],
+  },
+  {
     id: 'wondr',
     label: 'WONDR by BNI',
     match: /bni\.co\.id|wondr/i,
